@@ -7,7 +7,7 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const VF='<span class="vf" title="Dato a verificar en el pliego vigente publicado por la SEC">⚠ verificar</span>';
-const fmt=s=>String(s).replace(/«([^»]+)»/g,'<span class="ref">$1</span>').replace(/⚠(\s*verificar)?/g,VF);
+const fmt=s=>String(s).replace(/«((?:RIC|DS|IEC|NTCS|Ley)[^»]*)»/g,'<span class="ref">$1</span>').replace(/⚠(\s*verificar)?/g,VF);
 const fmtRef=s=>esc(s).replace(/⚠(\s*verificar)?/g,VF);
 const nf=(x,d=0)=>Number(x).toLocaleString("es-CL",{minimumFractionDigits:d,maximumFractionDigits:d});
 const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
@@ -214,7 +214,7 @@ V.estudiar=()=>`${crumbs([["Estudiar"]])}<span class="eb">📘 Estudiar</span><h
 V.uclN=n=>{const u=UCL[n-1];if(!u)return V.estudiar();
  return `${crumbs([["Estudiar","#/estudiar"],["UCL "+n]])}<span class="eb">UCL ${n} · ${u.cod}</span><h1>${esc(u.t)}</h1>
  <div class="row no-print" style="margin:0 0 12px"><a class="btn pri sm" href="#/ucl/${n}" data-jump="uclq">📝 Practicar esta UCL</a><a class="btn sm" href="#/terreno" data-jump="ter-${n}">✅ Qué te pedirán en terreno</a></div>
- ${u.act.map((a,i)=>`<section class="card"><h2>${i+1}. ${esc(a.t)}</h2><h3>Lo que el evaluador verifica</h3><ul>${a.cri.map(x=>`<li>${fmt(x)}</li>`).join("")}</ul><h3>Lo que debes saber</h3><ul>${a.con.map(x=>`<li>${fmt(x)}</li>`).join("")}</ul></section>`).join("")}
+ ${u.act.map((a,i)=>`<section class="card"><h2>${i+1}. ${esc(a.t)}</h2><h3>Lo que el evaluador verifica</h3><ul>${a.cri.map(x=>`<li>${fmt(x)}</li>`).join("")}</ul><h3>Lo que debes saber</h3><div class="know">${a.con.map(([t,x])=>`<div><b>${esc(t)}</b><p>${fmt(x)}</p></div>`).join("")}</div></section>`).join("")}
  <section class="card"><h2>Fichas RIC de esta UCL</h2><div class="grid">${u.ric.map(r=>{const f=RIC.find(x=>x.n===r);return `<a class="tile" href="#/ric/${r}"><b>RIC N°${r}</b><small>${esc(f.t)}</small>${S.read["ric"+r]?'<span class="tag ok">✓ leído</span>':""}</a>`}).join("")}${u.teo?`<a class="tile" href="#/teoria"><b>⚡ Teoría eléctrica</b><small>Ohm, Watt, Kirchhoff, potencias</small></a>`:""}</div></section>
  <details class="card"><summary>Diagramas de esta UCL (${u.fig.length})</summary>${u.fig.map(fig).join("")}</details>
  <section class="no-print" id="uclq"><h2>Practica la UCL ${n}</h2><div class="card"><p>Preguntas de esta UCL: <b>${PREGUNTAS.filter(q=>uclOf(q)===n).length}</b>. Meta: 75 %.</p><div class="row"><button class="btn pri" data-uclgo="10">10 preguntas</button><button class="btn" data-uclgo="20">20 preguntas</button></div></div><div id="uclqz"></div></section>
@@ -328,7 +328,7 @@ function buildIdx(){IDX=[];
  PROYECTO.forEach(p=>IDX.push({t:p.t,s:"Proceso del proyecto",h:"#/proyecto",x:strip(Object.values(p).join(" "))}));
  PRUEBAS.forEach(p=>IDX.push({t:p.t,s:"Pruebas",h:"#/pruebas",x:strip(Object.values(p).join(" "))}));
  PREGUNTAS.forEach(q=>IDX.push({t:q.q,s:"Pregunta · "+ricName(q.ric),h:"#/banco",x:strip(q.q+" "+q.o[q.a]+" "+q.e+" "+q.ref)}));
- UCL.forEach(u=>IDX.push({t:`UCL ${u.n} — ${u.t}`,s:"Unidad de competencia",h:"#/ucl/"+u.n,x:strip(u.act.map(a=>[a.t,...a.cri,...a.con].join(" ")).join(" "))}));
+ UCL.forEach(u=>IDX.push({t:`UCL ${u.n} — ${u.t}`,s:"Unidad de competencia",h:"#/ucl/"+u.n,x:strip(u.act.map(a=>[a.t,...a.cri,...a.con.flat()].join(" ")).join(" "))}));
  IDX.push({t:"Cómo es tu evaluación (ChileValora / ECERLAB)",s:"Certificación",h:"#/certificacion",x:strip(JSON.stringify(PERFIL))});
  IDX.forEach(e=>e.n=norm(e.t+" "+e.x));}
 V.buscar=q=>{if(!IDX)buildIdx();const ws=norm(q).split(/\s+/).filter(w=>w.length>1);
