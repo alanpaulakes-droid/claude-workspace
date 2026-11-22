@@ -15,6 +15,7 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 const ricName=n=>({GEN:"Teoría y fundamentos",CERT:"Proceso de certificación",CASO:"Análisis de caso"})[n]||`RIC N°${n}`;
 const uclOf=q=>q.u||RIC2UCL[q.ric]||0;
 const uclName=n=>n?`UCL ${n}`:"General";
+const pickQs=(pool,n)=>{const f=pool.filter(q=>S.fails[q.id]).sort((a,b)=>S.fails[b.id]-S.fails[a.id]),nu=shuffle(pool.filter(q=>!S.fails[q.id]&&!S.ans[q.id])),ok=shuffle(pool.filter(q=>!S.fails[q.id]&&S.ans[q.id]));return f.concat(nu,ok).slice(0,n)};
 
 /* ---------- Estado persistente ---------- */
 const KEY="secric.v2";
@@ -28,8 +29,8 @@ applyTheme();
 $("#themeBtn").onclick=()=>{const dark=S.theme?S.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;S.theme=dark?"light":"dark";applyTheme();save()};
 
 /* ---------- Módulos ---------- */
-const STUDY=[["certificacion","Cómo es tu evaluación","🎯"],["estudiar","Ruta por UCL (5 unidades)","📘"],["ric","Fichas RIC 01–19","📄"],["teoria","Teoría eléctrica","⚡"],["diagramas","Diagramas","🖼"],["practica","Instalación paso a paso","🔧"],["proyecto","Proyecto y TE1","📐"],["pruebas","Pruebas y mediciones","📏"],["casos","Casos resueltos","🏠"],["recursos","Glosario, tablas y checklist","📚"]];
-const TESTS=[["evaluar","Centro de evaluación","★"],["simulador","Prueba de conocimientos","⏱"],["caso","Análisis de caso","💬"],["terreno","Preparar observación en terreno","✅"],["banco","Banco de preguntas","📋"],["repaso","Repaso de falladas","↻"]];
+const STUDY=[["plan","Plan para mañana","🗓"],["certificacion","Cómo es tu evaluación","🎯"],["estudiar","Ruta por UCL (5 unidades)","📘"],["ric","Fichas RIC 01–19","📄"],["teoria","Teoría eléctrica","⚡"],["diagramas","Diagramas","🖼"],["practica","Instalación paso a paso","🔧"],["proyecto","Proyecto y TE1","📐"],["pruebas","Pruebas y mediciones","📏"],["casos","Casos resueltos","🏠"],["hoja","Hoja de valores clave","📌"],["recursos","Glosario, tablas y checklist","📚"]];
+const TESTS=[["evaluar","Centro de evaluación","★"],["simulador","Prueba de conocimientos","⏱"],["tarjetas","Tarjetas de repaso","🃏"],["caso","Análisis de caso","💬"],["terreno","Preparar observación en terreno","✅"],["banco","Banco de preguntas","📋"],["repaso","Repaso de falladas","↻"]];
 const MOD=[["inicio","Inicio","⌂"],...STUDY,...TESTS];
 const READKEYS=["certificacion",...UCL.map(u=>"ucl"+u.n),...RIC.filter(r=>r.prio).map(r=>"ric"+r.n),"teoria","diagramas","practica","proyecto","pruebas","casos","recursos"];
 const progress=()=>Math.round(READKEYS.filter(k=>S.read[k]).length/READKEYS.length*100);
@@ -38,7 +39,7 @@ const setProg=()=>{const p=progress();const el=$("#progTop");el.setAttribute("ar
 function renderSide(cur){
   const L=(id,t,ic)=>`<a href="#/${id}" ${cur===id?'aria-current="page"':""}><span class="num">${ic}</span>${t}${S.read[id]?'<span class="done" aria-label="leído">✓</span>':""}</a>`;
   $("#side").innerHTML=`${L("inicio","Inicio","⌂")}
-  <h2>📘 Estudiar</h2>${L(STUDY[0][0],STUDY[0][1],STUDY[0][2])}${UCL.map(u=>`<a href="#/ucl/${u.n}" ${cur==="ucl/"+u.n?'aria-current="page"':""}><span class="num">U${u.n}</span>${esc(u.t.replace(/ en instalaciones.*$/,""))}${S.read["ucl"+u.n]?'<span class="done" aria-label="leído">✓</span>':""}</a>`).join("")}${STUDY.slice(2).map(m=>L(...m)).join("")}
+  <h2>📘 Estudiar</h2>${L(...STUDY[0])}${L(...STUDY[1])}${UCL.map(u=>`<a href="#/ucl/${u.n}" ${cur==="ucl/"+u.n?'aria-current="page"':""}><span class="num">U${u.n}</span>${esc(u.t.replace(/ en instalaciones.*$/,""))}${S.read["ucl"+u.n]?'<span class="done" aria-label="leído">✓</span>':""}</a>`).join("")}${STUDY.slice(3).map(m=>L(...m)).join("")}
   <h2>📝 Evaluarme</h2>${TESTS.map(m=>L(m[0],m[1]+(m[0]==="repaso"?` (${Object.keys(S.fails).length})`:""),m[2])).join("")}`;
 }
 const side=$("#side"),scrim=$("#scrim"),mb=$("#menuBtn");
@@ -202,6 +203,8 @@ V.inicio=()=>{const p=progress(),f=Object.keys(S.fails).length,best=S.sims.reduc
  return `<span class="eb">ChileValora · ECERLAB · SEC</span><h1>Certificación Instalador Eléctrico Clase D</h1>
  <p class="lead">Todo lo que necesitas para aprobar las 5 unidades de competencia del perfil <b>${PERFIL.codigo}</b>. Dos pasos: estudia y luego evalúate.</p>
  <div class="bigchoice"><a class="choice study" href="#/estudiar"><span aria-hidden="true">📘</span><b>Estudiar</b><small>5 UCL, fichas RIC, teoría, diagramas, casos</small></a><a class="choice test" href="#/evaluar"><span aria-hidden="true">📝</span><b>Evaluarme</b><small>Prueba de conocimientos, análisis de caso, terreno, repaso</small></a></div>
+ <a class="tile big" href="#/plan" style="margin-bottom:14px"><b>🗓 Plan para mañana</b><small>Ruta de ~8 horas en bloques: ${PLAN.filter((_,i)=>S.read["plan:"+i]).length}/${PLAN.length} bloques hechos.</small></a>
+ ${(()=>{const w=UCL.filter(u=>{const a=uclStat(u.n);return a!=null&&a<75});return w.length?`<div class="note bad"><b>Bajo 75 %:</b> ${w.map(u=>`<a href="#/ucl/${u.n}">UCL ${u.n}</a>`).join(" · ")}. Repasa esas unidades y sus falladas.</div>`:""})()}
  <section class="card"><h2>Tu avance</h2><div class="row" style="margin-top:0"><span class="bar" role="progressbar" aria-label="Temas estudiados" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p}%"></i></span><b>${p} % estudiado</b></div>
  <div class="ulist">${UCL.map(u=>{const a=uclStat(u.n);return `<a class="urow" href="#/ucl/${u.n}"><span class="un">U${u.n}</span><span class="ut">${esc(u.t.replace(/ en instalaciones.*$/,""))}</span><span class="us">${S.read["ucl"+u.n]?"✓ ":""}${a==null?"—":`<b style="color:${a>=75?"var(--ok)":"var(--bad)"}">${a} %</b>`}</span></a>`}).join("")}</div>
  <p class="small muted">Meta: 75 % o más en cada UCL. Falladas por repasar: <b>${f}</b> · Mejor prueba simulada: <b>${S.sims.length?best+" %":"—"}</b></p></section>
@@ -210,10 +213,11 @@ V.inicio=()=>{const p=progress(),f=Object.keys(S.fails).length,best=S.sims.reduc
 V.estudiar=()=>`${crumbs([["Estudiar"]])}<span class="eb">📘 Estudiar</span><h1>Ruta de estudio</h1><p class="lead">Sigue el orden. Cada UCL reúne lo que te evaluarán, con enlaces a las fichas RIC y una práctica al final.</p>
  <a class="tile big" href="#/certificacion" style="margin-bottom:12px"><b>🎯 Paso 0 · Cómo es tu evaluación</b><small>Instrumentos, pesos, 75 %, etapas y consejos.</small>${S.read.certificacion?'<span class="tag ok">✓ leído</span>':""}</a>
  <div class="grid">${UCL.map(u=>{const a=uclStat(u.n);return `<a class="tile big" href="#/ucl/${u.n}"><b>UCL ${u.n} · ${esc(u.t.replace(/ en instalaciones.*$/,""))}</b><small>${u.act.length} actividades clave · RIC ${u.ric.map(x=>+x).join(", ")}</small>${S.read["ucl"+u.n]?'<span class="tag ok">✓ estudiada</span> ':""}${a!=null?`<span class="tag">${a} % acierto</span>`:""}</a>`}).join("")}</div>
- <h2 style="margin-top:18px">Material de apoyo</h2><div class="grid">${STUDY.slice(2).map(([id,t,ic])=>`<a class="tile" href="#/${id}"><b>${ic} ${t}</b>${S.read[id]?'<span class="tag ok">✓</span>':""}</a>`).join("")}</div>`;
+ <h2 style="margin-top:18px">Material de apoyo</h2><div class="grid">${STUDY.slice(3).map(([id,t,ic])=>`<a class="tile" href="#/${id}"><b>${ic} ${t}</b>${S.read[id]?'<span class="tag ok">✓</span>':""}</a>`).join("")}</div>`;
 V.uclN=n=>{const u=UCL[n-1];if(!u)return V.estudiar();
  return `${crumbs([["Estudiar","#/estudiar"],["UCL "+n]])}<span class="eb">UCL ${n} · ${u.cod}</span><h1>${esc(u.t)}</h1>
- <div class="row no-print" style="margin:0 0 12px"><a class="btn pri sm" href="#/ucl/${n}" data-jump="uclq">📝 Practicar esta UCL</a><a class="btn sm" href="#/terreno" data-jump="ter-${n}">✅ Qué te pedirán en terreno</a></div>
+ <section class="card exam"><h2>⏱ Resumen de 1 minuto</h2><ul>${RESUMEN[n].map(x=>`<li>${fmt(x)}</li>`).join("")}</ul></section>
+ <div class="row no-print" style="margin:0 0 12px"><a class="btn pri sm" href="#/ucl/${n}" data-jump="uclq">📝 Practicar esta UCL</a><a class="btn sm" href="#/tarjetas" data-ucl="${n}">🃏 Tarjetas</a><a class="btn sm" href="#/terreno" data-jump="ter-${n}">✅ Qué te pedirán en terreno</a></div>
  ${u.act.map((a,i)=>`<section class="card"><h2>${i+1}. ${esc(a.t)}</h2><h3>Lo que el evaluador verifica</h3><ul>${a.cri.map(x=>`<li>${fmt(x)}</li>`).join("")}</ul><h3>Lo que debes saber</h3><div class="know">${a.con.map(([t,x])=>`<div><b>${esc(t)}</b><p>${fmt(x)}</p></div>`).join("")}</div></section>`).join("")}
  <section class="card"><h2>Fichas RIC de esta UCL</h2><div class="grid">${u.ric.map(r=>{const f=RIC.find(x=>x.n===r);return `<a class="tile" href="#/ric/${r}"><b>RIC N°${r}</b><small>${esc(f.t)}</small>${S.read["ric"+r]?'<span class="tag ok">✓ leído</span>':""}</a>`}).join("")}${u.teo?`<a class="tile" href="#/teoria"><b>⚡ Teoría eléctrica</b><small>Ohm, Watt, Kirchhoff, potencias</small></a>`:""}</div></section>
  <details class="card"><summary>Diagramas de esta UCL (${u.fig.length})</summary>${u.fig.map(fig).join("")}</details>
@@ -235,10 +239,11 @@ V.terreno=()=>{const tot=Object.values(TERRENO).flat().length,done=Object.keys(S
  <div class="row" style="margin:0 0 14px"><span class="bar"><i style="width:${pct(done,tot)}%"></i></span><b>${done}/${tot}</b></div>
  ${UCL.map(u=>`<section class="card" id="ter-${u.n}"><h2>UCL ${u.n} · ${esc(u.t.replace(/ en instalaciones.*$/,""))}</h2><ul class="chk">${TERRENO[u.n].map((x,i)=>`<li><label><input type="checkbox" data-ter="${u.n}-${i}" ${S.read["ter:"+u.n+"-"+i]?"checked":""}> <span>${fmt(x)}</span></label></li>`).join("")}</ul></section>`).join("")}
  <section class="card"><h2>EPP que debes usar</h2><p>Zapatos de seguridad aislantes · casco · guantes multiflex · antiparras · geólogo · guantes dieléctricos clase 00 · protección auditiva · linterna frontal · mascarilla (entretecho con lana de vidrio).</p><p class="small muted">Fuente: ficha de perfil ChileValora Clase D.</p></section>`};
-V.ric=()=>`${crumbs([["Estudiar","#/estudiar"],["Estudio por RIC"]])}<span class="eb">📘 Estudiar</span><h1>Estudio por pliego RIC</h1><p class="lead">Una ficha por pliego. Las marcadas como prioritarias son las de mayor peso para instalaciones domiciliarias.</p>
- <div class="grid">${[...RIC].sort((a,b)=>b.prio-a.prio||a.n.localeCompare(b.n)).map(r=>{const m=S.mini[r.n];return `<a class="tile" href="#/ric/${r.n}"><b>RIC N°${r.n}</b><small>${esc(r.t.replace(" ⚠",""))}</small>${r.prio?'<span class="tag prio">Prioritario vivienda</span> ':'<span class="tag">Resumido</span> '}${S.read["ric"+r.n]?'<span class="tag ok">✓ leído</span> ':""}${m!=null?`<span class="tag">Mini-quiz ${m} %</span>`:""}</a>`}).join("")}</div>`;
+V.ric=()=>`${crumbs([["Estudiar","#/estudiar"],["Estudio por RIC"]])}<span class="eb">📘 Estudiar</span><h1>Estudio por pliego RIC</h1><p class="lead">Una ficha por pliego. Pliegos que se evalúan en el perfil Clase D, verificados con el texto oficial de la SEC.</p>
+ <div class="grid">${RIC.filter(r=>!r.fuera).map(r=>{const m=S.mini[r.n];return `<a class="tile" href="#/ric/${r.n}"><b>RIC N°${r.n}</b><small>${esc(r.t.replace(" ⚠",""))}</small>${r.prio?'<span class="tag prio">Perfil Clase D</span> ':'<span class="tag">Resumido</span> '}${S.read["ric"+r.n]?'<span class="tag ok">✓ leído</span> ':""}${m!=null?`<span class="tag">Mini-quiz ${m} %</span>`:""}</a>`}).join("")}</div>
+ <details class="card" style="margin-top:14px"><summary>Otros pliegos (no se evalúan en el perfil Clase D)</summary><div class="grid" style="margin-bottom:12px">${RIC.filter(r=>r.fuera).map(r=>`<a class="tile" href="#/ric/${r.n}"><b>RIC N°${r.n}</b><small>${esc(r.t.replace(" ⚠",""))}</small></a>`).join("")}</div></details>`;
 V.ricN=n=>{const r=RIC.find(x=>x.n===n);if(!r)return V.ric();const i=RIC.indexOf(r),prev=RIC[i-1],next=RIC[i+1];
- return `${crumbs([["Estudiar","#/estudiar"],["Fichas RIC","#/ric"],["RIC N°"+r.n]])}<span class="eb">RIC N°${r.n} · ${r.prio?"Prioritario":"Resumido"}</span><h1>${fmt(r.t)}</h1>
+ return `${crumbs([["Estudiar","#/estudiar"],["Fichas RIC","#/ric"],["RIC N°"+r.n]])}<span class="eb">RIC N°${r.n} · ${r.fuera?"Fuera del perfil":"Perfil Clase D"}</span><h1>${fmt(r.t)}</h1>
  <div class="row no-print" style="margin:0 0 12px"><a class="btn pri sm" href="#/ric/${r.n}" data-jump="miniq">★ Ir al mini-quiz de esta ficha</a><a class="btn sm" href="#/evaluar">Centro de evaluaciones</a></div>
  <section class="card"><h2>Objetivo</h2><p>${fmt(r.obj)}</p></section>
  <section class="card"><h2>Definiciones clave</h2><dl class="defs">${r.defs.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${fmt(b)}</dd>`).join("")}</dl></section>
@@ -286,9 +291,9 @@ V.casos=()=>`${crumbs([["Estudiar","#/estudiar"],["Casos prácticos"]])}<span cl
  ${CASOS.map(c=>{const r=resolverCaso(c);return `<section class="card" id="${c.id}"><h2>${esc(c.t)}</h2><p>${esc(c.desc)}</p>
  <h3>1 · Cuadro de cargas</h3><div class="tw"><table><thead><tr><th>Circ.</th><th>Uso</th>${c.tipo==="tri"?"<th>Fase</th>":""}<th>P (W)</th><th>Ib (A)</th><th>Protección</th><th>Sección</th><th>Iz A1 (A)</th><th>L (m)</th><th>ΔV %</th><th>Diferencial</th></tr></thead><tbody>${r.rows.map(x=>`<tr><td>${x.c}</td><td>${esc(x.u)}</td>${c.tipo==="tri"?`<td>${x.f}</td>`:""}<td>${nf(x.p)}</td><td>${nf(x.ib,2)}</td><td>${x.In} A curva ${x.curva}</td><td>${nf(x.s,1)} mm²</td><td>${x.iz}</td><td>${x.L}</td><td>${nf(x.d,2)}</td><td>${fmt(x.dr)}</td></tr>`).join("")}</tbody></table></div>
  <p class="small">${fmt("Protección: In ≥ 1,1 × Ib y P ≤ 0,9 × 220 × In «RIC N°10, 5.1.4.1 y 5.1.4.4»; mínimo 10 A en alumbrado y 16 A en enchufes/cocina «RIC N°10, 5.2 d)». Sección: Iz ≥ In «RIC N°04, Tabla 4.4» y mínimos «RIC N°04, 5.4».")}</p>
- <h3>2 · Demanda y empalme</h3><div class="formula">P instalada = ${nf(r.Pinst)} W · Uso general ${nf(r.Pg)} W → Tabla 3.1: ${nf(Math.min(r.Pg,3000))} + ${nf(Math.max(0,r.Pg-3000))} × 0,35 = ${nf(r.Pdg)} W${r.Pd>r.Pdg?` · + cargas especiales al 100 %: ${nf(r.Pd-r.Pdg)} W`:""} → Demanda ${nf(r.Pd)} W</div>
+ <h3>2 · Demanda y empalme</h3><div class="formula">P instalada = ${nf(r.Pinst)} W · Uso general ${nf(r.Pg)} W → Tabla 3.1 (solo alumbrado): ${nf(Math.min(r.Pg,3000))} + ${nf(Math.max(0,r.Pg-3000))} × 0,35 = ${nf(r.Pdg)} W${r.Pd>r.Pdg?` · + cargas especiales al 100 %: ${nf(r.Pd-r.Pdg)} W`:""} → Demanda ${nf(r.Pd)} W</div>
  ${r.fases?`<p>Reparto por fase: L1 ${nf(r.fases.L1)} W · L2 ${nf(r.fases.L2)} W · L3 ${nf(r.fases.L3)} W → corriente de la fase más cargada ${nf(r.Imax,1)} A.</p>`:`<p>I = ${nf(r.Pd)} ÷ 220 = ${nf(r.Imax,1)} A.</p>`}
- <p>${fmt(`Interruptor general y empalme: <b>${r.IG} A</b> (≥ I y ≥ 25 A «RIC N°10, 5.2»; capacidades normalizadas de empalme de la distribuidora ⚠). Diferenciales: ${r.DR} A, coordinados con el general «RIC N°02, 6.2.6».`)}</p>
+ <p>${fmt(`Interruptor general y empalme: <b>${r.IG} A</b> (≥ I y ≥ 25 A «RIC N°10, 5.2»; ${c.tipo==="tri"?"trifásico":"monofásico"} de ${r.IG} A = ${({25:"5 kW (máx. 5,5 kVA)",32:"6,5 kW (máx. 7 kVA)",40:"8 kW (máx. 8,8 kVA)",50:"10 kW (máx. 11 kVA)",63:"13 kW"})[r.IG]&&c.tipo!=="tri"?({25:"5 kW (máx. 5,5 kVA)",32:"6,5 kW (máx. 7 kVA)",40:"8 kW (máx. 8,8 kVA)",50:"10 kW (máx. 11 kVA)",63:"13 kW"})[r.IG]:({25:"15 kW",32:"19 kW",40:"24 kW",50:"30 kW"})[r.IG]||"—"} «RIC N°01, Anexo 1.3»). Diferenciales: ${r.DR} A, coordinados con el general «RIC N°02, 6.2.6».`)}</p>
  <h3>3 · Alimentador y caída de tensión</h3><p>${fmt(`Alimentador ${c.tipo==="tri"?"4 × ":"2 × "}${nf(r.sAl,1)} mm² + PE (Iz ${izOf("70",c.met,r.sAl)} A ≥ ${r.IG} A; mínimo 4 mm² «RIC N°03, 5.1.2»). Largo ${c.Lal} m → ΔV = ${nf(r.dAl,2)} %. Peor total: ${nf(r.dAl+Math.max(...r.rows.map(x=>x.d)),2)} % ${r.dAl+Math.max(...r.rows.map(x=>x.d))<=5?"≤ 5 % ✓":"> 5 % ✗"} «RIC N°03, 5.1.3».`)}</p>
  ${r.IG===25&&izOf("70",c.met,4)<25?`<div class="note">Observa: con 4 mm² en A1 (24 A) no se alcanza a proteger con 25 A; por eso se sube a ${nf(r.sAl,1)} mm² (o se usa canalización B1, donde 4 mm² soporta 28 A).</div>`:""}
  <h3>4 · Diagrama unilineal</h3><figure class="fig"><div class="sv">${uniCaso(c,r)}</div><figcaption>Unilineal calculado. ${fmt("«RIC N°18»")}</figcaption></figure>
@@ -317,6 +322,41 @@ V.recursos=()=>`${crumbs([["Estudiar","#/estudiar"],["Recursos"]])}<span class="
  <section class="card"><h2>Datos marcados para verificar</h2>${table({cols:["Pliego / tema","Qué verificar"],rows:VERIFICAR})}</section>
  <section class="card"><h2>Enlaces oficiales</h2><ul>${ENLACES.map(([t,u])=>`<li><a href="${u}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join("")}</ul></section>${readBtn("recursos")}`;
 
+
+V.plan=()=>{const done=PLAN.filter((_,i)=>S.read["plan:"+i]).length;
+ return `${crumbs([["Estudiar","#/estudiar"],["Plan para mañana"]])}<span class="eb">🗓 Plan</span><h1>Plan para mañana</h1><p class="lead">Unas 8 horas en bloques. Marca cada bloque al terminarlo. Meta: 75 % o más en cada UCL.</p>
+ <div class="row" style="margin:0 0 14px"><span class="bar" role="progressbar" aria-label="Avance del plan" aria-valuenow="${pct(done,PLAN.length)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct(done,PLAN.length)}%"></i></span><b>${done}/${PLAN.length}</b></div>
+ <ol class="plan">${PLAN.map(([t,ti,que,href,meta],i)=>`<li class="card ${S.read["plan:"+i]?"done":""}"><label class="pchk"><input type="checkbox" data-plan="${i}" ${S.read["plan:"+i]?"checked":""}><span class="sr">Marcar bloque ${i+1} como hecho</span></label><div><span class="tag">${t}</span>${meta?` <span class="tag prio">Meta ${meta}</span>`:""}<b>${i+1}. ${esc(ti)}</b><small>${esc(que)}</small></div><a class="btn sm pri" href="${href}">Ir</a></li>`).join("")}</ol>
+ <p class="small muted">Consejo: duerme bien. Un repaso de 20 minutos de la hoja de valores clave en la mañana rinde más que estudiar de madrugada.</p>`};
+let FC=null;
+V.tarjetas=()=>`${crumbs([["Evaluarme","#/evaluar"],["Tarjetas de repaso"]])}<span class="eb">🃏 Tarjetas</span><h1>Tarjetas de repaso</h1><p class="lead">Lee la pregunta, piensa la respuesta y toca para verla. Las falladas aparecen primero.</p>
+ <div class="row no-print" role="group" aria-label="Elegir unidad" style="margin:0 0 12px">${UCL.map(u=>`<button class="btn sm" data-fcu="${u.n}">UCL ${u.n}</button>`).join("")}<button class="btn sm" data-fcu="f">Solo falladas (${Object.keys(S.fails).length})</button></div>
+ <div id="fc"></div>`;
+function fcDraw(){const el=$("#fc");if(!el)return;if(!FC||!FC.qs.length){el.innerHTML=`<div class="note">Elige una unidad para comenzar.</div>`;return}
+ if(FC.i>=FC.qs.length){el.innerHTML=`<div class="card"><h2>¡Listo!</h2><p>Sabías <b>${FC.ok}</b> de ${FC.qs.length}. Las que marcaste «Repasar» quedaron en tus falladas.</p><div class="row"><button class="btn pri" data-fcu="${FC.u}">Otra ronda</button><a class="btn" href="#/repaso">Ir a repaso</a></div></div>`;return}
+ const q=FC.qs[FC.i];
+ el.innerHTML=`<div class="fcard ${FC.show?"show":""}"><div class="row" style="margin:0 0 8px;justify-content:space-between"><span class="tag">${FC.i+1} / ${FC.qs.length}</span><span class="tag prio">UCL ${uclOf(q)}</span></div>
+ <p class="fq">${esc(q.q)}</p>${FC.show?`<div class="fa"><b>${esc(q.o[q.a])}</b><p>${esc(q.e)}</p><span class="ref">${fmtRef(q.ref)}</span></div>`:""}</div>
+ <div class="fbar">${FC.show?`<button class="btn big fbad" data-fc="0">✗ Repasar</button><button class="btn big pri" data-fc="1">✓ La sabía</button>`:`<button class="btn big pri" data-fc="s" style="grid-column:1/-1">Ver respuesta</button>`}</div>`;
+ const fb=el.querySelector(".fbar");if(fb&&fb.scrollIntoView)fb.scrollIntoView({block:"nearest"});el.querySelector("[data-fc]")?.focus({preventScroll:true})}
+V.hoja=()=>`${crumbs([["Estudiar","#/estudiar"],["Hoja de valores clave"]])}<span class="eb">📌 Para imprimir</span><h1>Hoja de valores clave</h1><div class="row no-print" style="margin:0 0 12px"><button class="btn pri" data-print>Imprimir / PDF</button></div>
+ <div class="hoja">${HOJA.map(([t,rows])=>`<section><h3>${t}</h3><table><tbody>${rows.map(([a,b,c])=>`<tr><th scope="row">${esc(a)}</th><td>${esc(b)}${c?` <span class="ref">${esc(c)}</span>`:""}</td></tr>`).join("")}</tbody></table></section>`).join("")}</div>
+ <p class="small muted">Valores verificados con los pliegos RIC publicados por la SEC (sec.cl).</p>`;
+const HOJA=[
+["Caída de tensión y secciones",[["Caída por tramo","≤ 3 %","RIC 03 5.1.3"],["Caída total","≤ 5 %","RIC 03 5.1.3"],["Iluminación","1,5 mm²","RIC 04 5.4"],["Enchufes / mixtos","2,5 mm²",""],["Subalimentador","2,5 mm²",""],["Alimentador","4 mm²",""]]],
+["Capacidad de cables (70 °C, en tubo embutido)",[["1,5 mm²","14 A","RIC 04 T4.4"],["2,5 mm²","18 A",""],["4 mm²","24 A",""],["6 mm²","31 A",""],["10 mm²","42 A",""],["4–6 cables con carga","× 0,8","T4.6"],["40 °C","× 0,87","T4.7"]]],
+["Colores",[["Fase 1 / 2 / 3","Azul / negro / rojo","RIC 04 5.32"],["Neutro","Blanco",""],["Protección","Verde o verde/amarillo",""]]],
+["Circuitos de vivienda",[["Diferencial","≤ 30 mA, máx. 3 circuitos","RIC 10 5.1.3"],["Capacidad","Potencia + 10 %; usar hasta 90 %","5.1.4"],["Centro / enchufe","100 W / 250 W",""],["Circuitos mínimos","2 (< 30 m²) / 3 (≥ 30 m²)","5.2"],["Cocina y lavadero","Circuito exclusivo ≥ 16 A",""],["Horno","Circuito aparte ≥ 16 A; enchufe ≥ 1.500 W",""],["Centros","1 (≤ 10 m²) / 2 (> 10 m²)",""],["Enchufes","1 cada 8 m; cocina 3; lavadero 1",""],["Interruptores","0,80 a 1,40 m","5.1.2.4"]]],
+["Curvas",[["B","3–5 In · iluminación","RIC 10 5.1.4.2"],["C","5–10 In · enchufes",""],["D / K","10–20 In · generales",""],["MA","Guardamotores",""]]],
+["Tableros",[["IP interior / bajo techo","IP41 / IP44","RIC 02 6.1.21"],["IP intemperie / mojado","IP54 / IPX4",""],["Altura mandos","0,45 a 2,0 m","6.1.22"],["Reserva","25 %","6.1.16.3"],["Luz piloto","> 3 circuitos; protección ≤ 10 A","6.2.14–15"],["Barras","Azul, negro, rojo","6.2.9"],["No instalar en","Dormitorios, baños, lavaderos, closets","RIC 10 5.1.3.2"]]],
+["Canalizaciones",[["Llenado","1 cable 50 % · 2 o más 33 %","RIC 04 T4.21"],["Embutido","0,30 m del cielo · 0,20 m del piso","7.16.1.16"],["Subterráneo","Ducto ≥ 25 mm · 0,45 m / 0,80 m","7.9.7"],["Cruces gas/agua","0,50 m (0,20 m con hormigón)","7.9.9"]]],
+["Empalme",[["Vivienda","≥ 25 A, alimentador ≥ 4 mm²","RIC 10 5.2"],["25 / 32 / 40 / 50 A","5 / 6,5 / 8 / 10 kW (monofásico)","RIC 01 An. 1.3"],["Medidor","Fachada, ≤ 15 m de la puerta","7.2"],["Curva de la protección","La más lenta","8.1"]]],
+["Puesta a tierra",[["Tierra de servicio","≤ 20 Ω (80 Ω con condiciones)","RIC 06 6.1–6.2"],["Camarilla","Ø ≥ 160 mm o 30 × 30 cm","5.15"],["Conductor de protección","= fase hasta 25 mm²","An. 6.7"],["Pica","R ≈ ρ ÷ L","T6.4"],["Recepción","Caída de potencial (P al 62 %)","An. 6.3"],["Pinza","Solo inspección","An. 6.3"]]],
+["Seguridad y baños",[["Tensión de seguridad","50 V seco · 24 V húmedo","RIC 05 5.8"],["Vivienda","TN-S","RIC 10 5.2 f"],["Volumen 1","Hasta 2,25 m · IPX4","RIC 11 6.4"],["Volumen 2","0,60 m más · IPX4",""],["Volumen 3","2,40 m más · enchufes con 30 mA",""]]],
+["Ensayos (RIC 19)",[["Orden","Continuidad → aislación → … → polaridad","7.1.3"],["Continuidad","4–24 V, ≥ 0,2 A","7.2.1"],["Aislación ≤ 500 V","500 V CC, 1 min → ≥ 0,5 MΩ","T19.1"],["Diferencial","Abre con menos de IΔn","An. 19.3"],["Declaración","e-declarador, 15 días hábiles antes","9.1"]]],
+["Motores y clima (RIC 07)",[["Conductor de motor","≥ 1,25 × In","5.5.2"],["Motor ≥ 3 A","Automático + guardamotor propios","5.4.11"],["Sobrecarga","≤ 1,25 × In","5.6.1.2"],["Clima","Circuito separado, ≥ 2,5 mm²","7.3.4"]]]
+];
+
 /* ---------- Buscador ---------- */
 let IDX=null;
 const strip=s=>String(s).replace(/<[^>]+>/g," ").replace(/[«»]/g,"");
@@ -340,7 +380,8 @@ let sT;$("#q").addEventListener("input",e=>{clearTimeout(sT);sT=setTimeout(()=>{
 $("#q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#main").focus()}});
 
 /* ---------- Router ---------- */
-let pendingJump=null,stepFn=null;
+let pendingJump=null,stepFn=null,PENDING_FC=null;
+function startFC(u){const pool=u==="f"?PREGUNTAS.filter(q=>S.fails[q.id]):PREGUNTAS.filter(q=>uclOf(q)===+u);FC={u,i:0,ok:0,show:false,qs:pickQs(pool,20)};fcDraw()}
 const hashPath=()=>{try{return decodeURIComponent(location.hash.replace(/^#\/?/,""))}catch(e){return ""}};
 let CUR=hashPath()||"inicio";
 let DEPTH=0;
@@ -353,7 +394,7 @@ function route(focus=true){
   if(a==="ric"&&b){html=V.ricN(b);cur="ric/"+b}else if(a==="ucl"&&b){html=V.uclN(+b);cur="ucl/"+b}else if(a==="buscar")html=V.buscar(h.slice(7));else html=(V[a]||V.inicio)();
   const m=$("#main");m.dataset.ok="1";m.innerHTML=(a!=="inicio"?`<button class="backlink no-print" type="button" data-back>← Volver</button>`:"")+html+`<footer class="foot"><p>${esc(MARCO.aviso)} Datos con ${VF} deben confirmarse en el pliego vigente.</p></footer>`;
   $("#backBtn").hidden=a==="inicio";
-  renderSide(V[a]||a==="ucl"?cur:"inicio");document.querySelectorAll("#bnav [data-b]").forEach(x=>{const k=x.dataset.b;const grp={estudiar:["estudiar","ucl","ric","certificacion","teoria","diagramas","practica","proyecto","pruebas","casos","recursos"],evaluar:["evaluar","simulador","caso","terreno","banco"]};const on=k===a||(grp[k]||[]).includes(a);if(on)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current")});setProg();closeMenu();
+  renderSide(V[a]||a==="ucl"?cur:"inicio");document.querySelectorAll("#bnav [data-b]").forEach(x=>{const k=x.dataset.b;const grp={estudiar:["estudiar","ucl","ric","certificacion","plan","hoja","teoria","diagramas","practica","proyecto","pruebas","casos","recursos"],evaluar:["evaluar","simulador","caso","terreno","banco","tarjetas"]};const on=k===a||(grp[k]||[]).includes(a);if(on)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current")});setProg();closeMenu();
   document.title=(a==="ric"&&b?`RIC N°${b} · `:a==="ucl"&&b?`UCL ${b} · `:"")+"Curso Instalador Clase D";
   after(a,b);
   if(pendingJump){const el=document.getElementById(pendingJump);pendingJump=null;if(el){el.scrollIntoView();el.querySelector("button,a")?.focus();return}}
@@ -362,11 +403,13 @@ function route(focus=true){
 function after(a,b){
   stepFn=null;
   if(a==="ric"&&b){const qs=shuffle(PREGUNTAS.filter(q=>q.ric===b)).slice(0,5);if(qs.length)startQuiz($("#mini"),qs,{mode:"practice",onDone:r=>{S.mini[b]=pct(r.ok,r.n);save()},again:()=>after(a,b)})}
-  if(a==="ucl"&&b){$("#uclq").addEventListener("click",e=>{const g=e.target.closest("[data-uclgo]");if(!g)return;startQuiz($("#uclqz"),shuffle(PREGUNTAS.filter(q=>uclOf(q)===+b)).slice(0,+g.dataset.uclgo),{mode:"practice",pass:75,again:()=>g.click()});$("#uclqz").scrollIntoView()})}
+  if(a==="ucl"&&b){$("#uclq").addEventListener("click",e=>{const g=e.target.closest("[data-uclgo]");if(!g)return;startQuiz($("#uclqz"),shuffle(pickQs(PREGUNTAS.filter(q=>uclOf(q)===+b),+g.dataset.uclgo)),{mode:"practice",pass:75,again:()=>g.click()});$("#uclqz").scrollIntoView()})}
   if(a==="caso")startQuiz($("#casoq"),shuffle(CASOS_T.map((c,i)=>({id:"AC-"+i,ric:"CASO",d:2,q:c.s,o:c.o,a:c.a,e:c.e,ref:"Competencia transversal: "+c.c,img:null,v:false}))),{mode:"practice",again:()=>route()});
+  if(a==="plan")document.querySelectorAll("[data-plan]").forEach(c=>c.onchange=()=>{S.read["plan:"+c.dataset.plan]=c.checked;save();route(false)});
+  if(a==="tarjetas"){if(PENDING_FC){startFC(PENDING_FC);PENDING_FC=null}else fcDraw()}
   if(a==="terreno")document.querySelectorAll("[data-ter]").forEach(c=>c.onchange=()=>{S.read["ter:"+c.dataset.ter]=c.checked;save()});
   if(a==="evaluar"){const st=qs=>{startQuiz($("#evq"),qs,{mode:"practice",pass:75,again:()=>route()});$("#evq").scrollIntoView()};
-   $("#ev-go").onclick=()=>{const u=+$("#ev-u").value;st(shuffle(PREGUNTAS.filter(q=>u?uclOf(q)===u:q.ric==="CERT")).slice(0,+$("#ev-n").value))};
+   $("#ev-go").onclick=()=>{const u=+$("#ev-u").value;st(shuffle(pickQs(PREGUNTAS.filter(q=>u?uclOf(q)===u:q.ric==="CERT"),+$("#ev-n").value)))};
    $("#ev-img").onclick=()=>st(shuffle(PREGUNTAS.filter(q=>q.img)))}
   if(a==="teoria"){calcCaida($("#calcCaida"));calcSecc($("#calcSecc"))}
   if(a==="proyecto"){const show=i=>{const p=PROYECTO[i];$("#stepd").innerHTML=`<h2>${i+1} · ${esc(p.t)}</h2><dl class="defs"><dt>Responsable</dt><dd>${esc(p.r)}</dd><dt>Documentos</dt><dd>${esc(p.d)}</dd><dt>Detalle</dt><dd>${fmt(p.x)}</dd></dl><div class="row">${i>0?`<button class="btn" data-step="${i-1}">← Anterior</button>`:""}${i<PROYECTO.length-1?`<button class="btn pri" data-step="${i+1}">Siguiente etapa →</button>`:""}</div>`;document.querySelectorAll(".flow button").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.step===i)))};show(0);stepFn=show}
@@ -384,6 +427,9 @@ function after(a,b){
 }
 document.addEventListener("click",e=>{
   if(e.target.closest("[data-back]")){goBack();return}
+  const fu=e.target.closest("[data-fcu]");if(fu){startFC(fu.dataset.fcu);return}
+  const fb=e.target.closest("[data-fc]");if(fb&&FC){const v=fb.dataset.fc;if(v==="s")FC.show=true;else{record(FC.qs[FC.i],v==="1");if(v==="1")FC.ok++;FC.i++;FC.show=false}fcDraw();return}
+  const du=e.target.closest("[data-ucl]");if(du){PENDING_FC=du.dataset.ucl}
   const st=e.target.closest("[data-step]");if(st&&stepFn){stepFn(+st.dataset.step);return}
   const r=e.target.closest("[data-read]");if(r){const k=r.dataset.read;S.read[k]=!S.read[k];save();r.textContent=S.read[k]?"✓ Marcado como leído":"Marcar como leído";r.classList.toggle("pri",!S.read[k]);r.setAttribute("aria-pressed",String(S.read[k]));renderSide(CUR);setProg();return}
   if(e.target.closest("[data-print]")){document.querySelectorAll("details").forEach(d=>d.open=true);window.print();return}
